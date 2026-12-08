@@ -1,0 +1,1544 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FireRisk — Індекс небезпеки лісових пожеж</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    :root {
+      --bg: #12151a;
+      --surface: #1c2129;
+      --surface-2: #252b35;
+      --text: #e6e9ef;
+      --text-secondary: #9aa3b2;
+      --accent: #e85d04;
+      --accent-soft: rgba(232, 93, 4, 0.12);
+      --border: #2e3542;
+      --low: #3d9a5f;
+      --moderate: #c9a227;
+      --high: #d97706;
+      --very-high: #c2410c;
+      --extreme: #7f1d1d;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'IBM Plex Sans', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.55;
+      font-size: 15px;
+    }
+
+    .container {
+      max-width: 1000px;
+      margin: 0 auto;
+      padding: 2.5rem 1.25rem 3.5rem;
+    }
+
+    header {
+      margin-bottom: 2rem;
+      padding-bottom: 1.5rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .logo-mark {
+      width: 36px;
+      height: 36px;
+      background: var(--accent);
+      border-radius: 8px;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .logo-mark svg { width: 20px; height: 20px; fill: #fff; }
+
+    .logo-text h1 {
+      font-size: 1.35rem;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      line-height: 1.2;
+    }
+
+    .logo-text p {
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+      margin-top: 1px;
+    }
+
+    .header-row {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+
+    .logo a {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      color: inherit;
+      text-decoration: none;
+    }
+
+    .nav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem 0.15rem;
+      align-items: center;
+    }
+
+    .nav a {
+      color: var(--text-secondary);
+      text-decoration: none;
+      font-size: 0.85rem;
+      padding: 0.4rem 0.7rem;
+      border-radius: 6px;
+      transition: color 0.15s, background 0.15s;
+    }
+
+    .nav a:hover {
+      color: var(--text);
+      background: var(--surface-2);
+    }
+
+    .nav a.active {
+      color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .page-content {
+      max-width: 720px;
+    }
+
+    .page-content h2 {
+      font-size: 1.35rem;
+      font-weight: 600;
+      margin: 0 0 1rem;
+      letter-spacing: -0.02em;
+    }
+
+    .page-content h3 {
+      font-size: 1.05rem;
+      font-weight: 600;
+      margin: 1.5rem 0 0.6rem;
+    }
+
+    .page-content p {
+      color: var(--text-secondary);
+      margin-bottom: 0.9rem;
+    }
+
+    .page-content ul, .page-content ol {
+      color: var(--text-secondary);
+      margin: 0 0 1rem 1.25rem;
+    }
+
+    .page-content li {
+      margin-bottom: 0.4rem;
+    }
+
+    .page-content .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1rem 1.15rem;
+      margin-bottom: 1rem;
+    }
+
+    .page-content .card strong {
+      color: var(--text);
+    }
+
+    .back-link {
+      display: inline-block;
+      margin-top: 1.5rem;
+      color: var(--accent);
+      text-decoration: none;
+      font-size: 0.9rem;
+    }
+
+    .back-link:hover { text-decoration: underline; }
+
+    .search-row {
+      display: flex;
+      gap: 0.6rem;
+      margin-bottom: 1.25rem;
+    }
+
+    .search-row input {
+      flex: 1;
+      padding: 0.7rem 0.9rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 0.95rem;
+      font-family: inherit;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+
+    .search-row input:focus { border-color: var(--accent); }
+    .search-row input::placeholder { color: var(--text-secondary); }
+
+    .search-row button {
+      padding: 0.7rem 1.15rem;
+      border-radius: 8px;
+      border: none;
+      background: var(--accent);
+      color: #fff;
+      font-weight: 560;
+      font-size: 0.9rem;
+      font-family: inherit;
+      cursor: pointer;
+      transition: background 0.15s, opacity 0.15s;
+      white-space: nowrap;
+    }
+
+    .search-row button:hover { background: #d45303; }
+    .search-row button:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    .status {
+      font-size: 0.875rem;
+      color: var(--text-secondary);
+      margin-bottom: 1.25rem;
+      min-height: 1.25em;
+    }
+
+    .status.error { color: #e07070; }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.35rem 1.4rem;
+      margin-bottom: 1.5rem;
+      display: none;
+    }
+
+    .panel.visible { display: block; }
+
+    .place-name {
+      font-size: 1.2rem;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+
+    .place-meta {
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+      margin-top: 0.15rem;
+      margin-bottom: 1rem;
+    }
+
+    .risk-pill {
+      display: inline-block;
+      padding: 0.28rem 0.7rem;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+      margin-bottom: 1.15rem;
+      color: #fff;
+    }
+
+    .risk-pill.low { background: var(--low); }
+    .risk-pill.moderate { background: var(--moderate); color: #1a1a1a; }
+    .risk-pill.high { background: var(--high); }
+    .risk-pill.very-high { background: var(--very-high); }
+    .risk-pill.extreme { background: var(--extreme); }
+
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 0.65rem;
+      margin-bottom: 1.15rem;
+    }
+
+    @media (max-width: 560px) {
+      .metrics { grid-template-columns: 1fr 1fr; }
+    }
+
+    .metric {
+      background: var(--surface-2);
+      border-radius: 8px;
+      padding: 0.75rem 0.7rem;
+      text-align: center;
+    }
+
+    .metric-label {
+      font-size: 0.7rem;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-bottom: 0.25rem;
+    }
+
+    .metric-value {
+      font-size: 1.15rem;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .advice {
+      background: var(--accent-soft);
+      border-left: 3px solid var(--accent);
+      border-radius: 0 8px 8px 0;
+      padding: 0.85rem 1rem;
+      font-size: 0.875rem;
+      color: var(--text);
+    }
+
+    .why-wrap {
+      margin-top: 0.85rem;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+      background: var(--surface-2);
+    }
+
+    .why-toggle {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      padding: 0.7rem 0.9rem;
+      background: transparent;
+      border: none;
+      color: var(--text);
+      font-family: inherit;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: left;
+    }
+
+    .why-toggle:hover { background: rgba(255,255,255,0.03); }
+
+    .why-chevron {
+      width: 16px;
+      height: 16px;
+      flex-shrink: 0;
+      transition: transform 0.2s ease;
+      opacity: 0.7;
+    }
+
+    .why-wrap.open .why-chevron {
+      transform: rotate(180deg);
+    }
+
+    .why-body {
+      display: none;
+      padding: 0 0.9rem 0.85rem;
+      font-size: 0.82rem;
+      color: var(--text-secondary);
+      line-height: 1.45;
+      border-top: 1px solid var(--border);
+    }
+
+    .why-wrap.open .why-body {
+      display: block;
+      padding-top: 0.75rem;
+    }
+
+    .why-body ul {
+      margin: 0.35rem 0 0 1.1rem;
+      padding: 0;
+    }
+
+    .why-body li { margin-bottom: 0.2rem; }
+
+    .advice strong {
+      display: block;
+      font-weight: 600;
+      margin-bottom: 0.2rem;
+      font-size: 0.9rem;
+    }
+
+    #map {
+      height: 260px;
+      min-height: 260px;
+      width: 100%;
+      border-radius: 8px;
+      margin-top: 1.15rem;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+    }
+
+    .leaflet-container {
+      font-family: 'IBM Plex Sans', system-ui, sans-serif;
+      height: 100% !important;
+      width: 100% !important;
+    }
+
+    .leaflet-control-attribution {
+      font-size: 9px !important;
+      background: rgba(28, 33, 41, 0.85) !important;
+      color: var(--text-secondary) !important;
+    }
+
+    .leaflet-control-attribution a { color: var(--accent) !important; }
+
+
+    .hourly-block { display: none; margin-bottom: 1.5rem; }
+    .hourly-block.visible { display: block; }
+
+    .hourly-scroll {
+      display: flex;
+      gap: 0.45rem;
+      overflow-x: auto;
+      padding-bottom: 0.4rem;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .hourly-scroll::-webkit-scrollbar { height: 6px; }
+    .hourly-scroll::-webkit-scrollbar-thumb {
+      background: var(--border);
+      border-radius: 3px;
+    }
+
+    .hour-card {
+      flex: 0 0 auto;
+      width: 72px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.55rem 0.35rem;
+      text-align: center;
+    }
+
+    .hour-card.now {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 1px var(--accent);
+    }
+
+    .hour-time {
+      font-size: 0.8rem;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      margin-bottom: 0.3rem;
+    }
+
+    .hour-risk {
+      display: block;
+      font-size: 0.65rem;
+      font-weight: 600;
+      padding: 0.12rem 0.25rem;
+      border-radius: 4px;
+      color: #fff;
+      margin-bottom: 0.35rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .hour-risk.low { background: var(--low); }
+    .hour-risk.moderate { background: var(--moderate); color: #1a1a1a; }
+    .hour-risk.high { background: var(--high); }
+    .hour-risk.very-high { background: var(--very-high); }
+    .hour-risk.extreme { background: var(--extreme); }
+
+    .hour-ffdi {
+      font-size: 0.75rem;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .hour-meta {
+      font-size: 0.65rem;
+      color: var(--text-secondary);
+      margin-top: 0.2rem;
+      line-height: 1.3;
+    }
+
+    .forecast-block { display: none; }
+    .forecast-block.visible { display: block; }
+
+    .section-label {
+      font-size: 0.8rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-secondary);
+      margin-bottom: 0.75rem;
+    }
+
+    .forecast-grid {
+      display: flex;
+      flex-wrap: nowrap;
+      gap: 0.35rem;
+    }
+
+    .day-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.55rem 0.25rem;
+      text-align: center;
+      min-width: 0;
+      flex: 1 1 0;
+    }
+
+    @media (max-width: 700px) {
+      .forecast-grid {
+        flex-wrap: wrap;
+      }
+      .day-card {
+        flex: 1 1 calc(33.333% - 0.35rem);
+        min-width: 100px;
+        padding: 0.75rem 0.5rem;
+      }
+    }
+
+    .day-card:hover { background: var(--surface-2); }
+
+    .day-name { font-weight: 600; font-size: 0.75rem; }
+    .day-date { font-size: 0.62rem; color: var(--text-secondary); margin-bottom: 0.3rem; }
+
+    .day-risk {
+      display: inline-block;
+      padding: 0.12rem 0.35rem;
+      border-radius: 4px;
+      font-size: 0.65rem;
+      font-weight: 600;
+      margin-bottom: 0.4rem;
+      color: #fff;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .day-risk.low { background: var(--low); }
+    .day-risk.moderate { background: var(--moderate); color: #1a1a1a; }
+    .day-risk.high { background: var(--high); }
+    .day-risk.very-high { background: var(--very-high); }
+    .day-risk.extreme { background: var(--extreme); }
+
+    .day-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.35rem;
+      font-size: 0.75rem;
+      color: var(--text-secondary);
+      margin-top: 0.2rem;
+    }
+
+    .day-row svg {
+      width: 12px;
+      height: 12px;
+      flex-shrink: 0;
+      opacity: 0.75;
+    }
+
+    .day-row span {
+      color: var(--text);
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+    }
+
+    footer {
+      margin-top: 2.5rem;
+      padding-top: 1.25rem;
+      border-top: 1px solid var(--border);
+      font-size: 0.75rem;
+      color: var(--text-secondary);
+      line-height: 1.6;
+    }
+
+    footer a { color: var(--accent); text-decoration: none; }
+    footer a:hover { text-decoration: underline; }
+    .disclaimer { margin-top: 0.5rem; opacity: 0.85; }
+
+    .spinner {
+      display: inline-block;
+      width: 14px;
+      height: 14px;
+      border: 2px solid rgba(255,255,255,0.25);
+      border-top-color: var(--text);
+      border-radius: 50%;
+      animation: spin 0.65s linear infinite;
+      vertical-align: -2px;
+      margin-right: 0.35rem;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Modal overlays */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      z-index: 10000;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      padding: 1.25rem;
+      overflow-y: auto;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+
+    .modal-backdrop.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .modal {
+      width: min(640px, 100%);
+      margin: 2rem auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.45);
+      transform: translateY(10px);
+      transition: transform 0.2s ease;
+    }
+
+    .modal-backdrop.open .modal {
+      transform: translateY(0);
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 1rem 1.15rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .modal-header h2 {
+      font-size: 1.1rem;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+    }
+
+    .modal-close {
+      width: 34px;
+      height: 34px;
+      border: none;
+      border-radius: 8px;
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 1.25rem;
+      line-height: 1;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .modal-close:hover {
+      background: var(--border);
+    }
+
+    .modal-body {
+      padding: 1.15rem 1.2rem 1.4rem;
+      color: var(--text-secondary);
+      font-size: 0.92rem;
+      line-height: 1.55;
+      max-height: min(70vh, 560px);
+      overflow-y: auto;
+    }
+
+    .modal-body h3 {
+      color: var(--text);
+      font-size: 1rem;
+      font-weight: 600;
+      margin: 1.15rem 0 0.5rem;
+    }
+
+    .modal-body h3:first-child {
+      margin-top: 0;
+    }
+
+    .modal-body p {
+      margin-bottom: 0.75rem;
+    }
+
+    .modal-body ul, .modal-body ol {
+      margin: 0 0 0.9rem 1.15rem;
+    }
+
+    .modal-body li {
+      margin-bottom: 0.35rem;
+    }
+
+    .modal-body .card {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.85rem 1rem;
+      margin-bottom: 0.65rem;
+    }
+
+    .modal-body .card strong {
+      color: var(--text);
+    }
+
+    .chart-wrap {
+      position: relative;
+      width: 100%;
+      height: 260px;
+      margin-bottom: 1.25rem;
+    }
+
+    .chart-empty {
+      color: var(--text-secondary);
+      font-size: 0.9rem;
+      padding: 1rem 0;
+    }
+
+    .chart-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem 0.85rem;
+      font-size: 0.75rem;
+      color: var(--text-secondary);
+      margin-bottom: 0.75rem;
+    }
+
+    .chart-legend span {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+    }
+
+    .chart-legend i {
+      width: 10px;
+      height: 10px;
+      border-radius: 2px;
+      display: inline-block;
+    }
+
+    .nav button {
+      color: var(--text-secondary);
+      background: transparent;
+      border: none;
+      font-family: inherit;
+      font-size: 0.85rem;
+      padding: 0.4rem 0.7rem;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: color 0.15s, background 0.15s;
+    }
+
+    .nav button:hover {
+      color: var(--text);
+      background: var(--surface-2);
+    }
+
+    .nav a.active,
+    .nav button.active {
+      color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="header-row">
+        <div class="logo">
+          <a href="firerisk.html">
+            <div class="logo-mark" aria-hidden="true">
+              <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                <path d="M12 2c.5 2.5-1.5 4.5-1.5 7 0 1.8 1.2 3.2 2.5 4.2-.3-2.2 1.2-3.8 2.5-5.2 1.5 2.2 2.5 4.5 2.5 7 0 4.4-3.6 8-8 8s-8-3.6-8-8c0-3.5 2.2-6.2 4.5-8.5C8.5 7.5 9.5 5 12 2z"/>
+              </svg>
+            </div>
+            <div class="logo-text">
+              <h1>FireRisk</h1>
+              <p>Оцінка небезпеки лісових пожеж</p>
+            </div>
+          </a>
+        </div>
+        <nav class="nav" aria-label="Основна навігація">
+          <a href="firerisk.html" class="active">Перевірка</a>
+          <button type="button" data-modal="modal-chart">Графік</button>
+          <button type="button" data-modal="modal-method">Як рахується</button>
+          <button type="button" data-modal="modal-tips">Безпека</button>
+          <button type="button" data-modal="modal-about">Про сайт</button>
+        </nav>
+      </div>
+    </header>
+
+    <div class="search-row">
+      <input
+        type="text"
+        id="cityInput"
+        placeholder="Місто (Київ, Львів, Одеса…)"
+        autocomplete="off"
+        spellcheck="false"
+      />
+      <button id="searchBtn" type="button">Перевірити</button>
+    </div>
+
+    <div class="status" id="status"></div>
+
+    <div class="panel" id="currentCard">
+      <div class="place-name" id="locationName"></div>
+      <div class="place-meta" id="locationMeta"></div>
+      <div class="risk-pill" id="riskBadge"></div>
+
+      <div class="metrics">
+        <div class="metric">
+          <div class="metric-label">Температура</div>
+          <div class="metric-value" id="tempValue">—</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">Вологість</div>
+          <div class="metric-value" id="humidityValue">—</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">Вітер</div>
+          <div class="metric-value" id="windValue">—</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">Індекс</div>
+          <div class="metric-value" id="indexValue">—</div>
+        </div>
+      </div>
+
+      <div class="advice" id="advice"></div>
+      <div class="why-wrap" id="whyWrap">
+        <button type="button" class="why-toggle" id="whyToggle" aria-expanded="false">
+          <span>Чому такий рівень</span>
+          <svg class="why-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M6 9l6 6 6-6"/>
+          </svg>
+        </button>
+        <div class="why-body" id="whyBox"></div>
+      </div>
+      <div id="map"></div>
+    </div>
+
+    <div class="hourly-block" id="hourlySection">
+      <div class="section-label">Погодинно (наступні 24 год)</div>
+      <div class="hourly-scroll" id="hourlyGrid"></div>
+    </div>
+
+    <div class="forecast-block" id="forecastSection">
+      <div class="section-label">Прогноз на 7 днів</div>
+      <div class="forecast-grid" id="forecastGrid"></div>
+    </div>
+
+
+    <!-- Overlays -->
+    <div class="modal-backdrop" id="modal-method" aria-hidden="true">
+      <div class="modal" role="dialog" aria-labelledby="title-method">
+        <div class="modal-header">
+          <h2 id="title-method">Як рахується індекс</h2>
+          <button type="button" class="modal-close" aria-label="Закрити">&times;</button>
+        </div>
+        <div class="modal-body">
+          <p>Сайт використовує спрощену версію австралійського <strong style="color:var(--text)">Forest Fire Danger Index (FFDI)</strong> за МакАртуром. Це орієнтовна оцінка за погодою, а не офіційний прогноз ДСНС.</p>
+          <h3>Що береться до уваги</h3>
+          <ul>
+            <li><strong style="color:var(--text)">Температура</strong> — вища температура швидше сушить рослинність.</li>
+            <li><strong style="color:var(--text)">Відносна вологість</strong> — низька вологість підвищує ймовірність займання.</li>
+            <li><strong style="color:var(--text)">Швидкість вітру</strong> — вітер розганяє і розносить вогонь.</li>
+            <li><strong style="color:var(--text)">Опади (орієнтовно)</strong> — після дощу фактор посухи знижується.</li>
+          </ul>
+          <h3>Рівні ризику</h3>
+          <div class="card"><strong>Низький</strong> (FFDI &lt; 5) — умови загалом безпечні, але відкритий вогонь без нагляду все одно небажаний.</div>
+          <div class="card"><strong>Помірний</strong> (5–12) — потрібна обережність, особливо в суху погоду.</div>
+          <div class="card"><strong>Високий</strong> (12–25) — відкритий вогонь у лісі й на відкритих територіях краще не розводити.</div>
+          <div class="card"><strong>Дуже високий</strong> (25–50) — високий ризик швидкого поширення вогню.</div>
+          <div class="card"><strong>Екстремальний</strong> (≥ 50) — критичні умови; дотримуйтесь вказівок служб.</div>
+          <h3>Обмеження</h3>
+          <p>Повна офіційна система враховує також стан ґрунту, тип палива, рельєф і тривалу історію посухи. Тут використовується спрощена формула лише за поточними метеоданими, тому результат — довідковий.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal-backdrop" id="modal-tips" aria-hidden="true">
+      <div class="modal" role="dialog" aria-labelledby="title-tips">
+        <div class="modal-header">
+          <h2 id="title-tips">Пожежна безпека</h2>
+          <button type="button" class="modal-close" aria-label="Закрити">&times;</button>
+        </div>
+        <div class="modal-body">
+          <p>Короткі поради на сезон підвищеної пожежної небезпеки.</p>
+          <h3>У лісі та на природі</h3>
+          <ul>
+            <li>Не розводьте багаття в суху вітряну погоду.</li>
+            <li>Не залишайте відкритий вогонь без нагляду.</li>
+            <li>Не кидайте недопалки й сірники.</li>
+            <li>Скло може сфокусувати сонце і стати причиною займання.</li>
+            <li>Після відпочинку переконайтесь, що вогнище повністю загашене.</li>
+          </ul>
+          <h3>Біля дому</h3>
+          <ul>
+            <li>Приберіть суху траву, листя й сміття біля будівель.</li>
+            <li>Не спалюйте сміття в заборонені періоди.</li>
+            <li>Тримайте під рукою воду, пісок або вогнегасник.</li>
+          </ul>
+          <h3>Якщо бачите пожежу</h3>
+          <ul>
+            <li>Повідомте служби за номером <strong style="color:var(--text)">101</strong> або <strong style="color:var(--text)">112</strong>.</li>
+            <li>Назвіть місце, що горить і чи є загроза людям або будівлям.</li>
+            <li>Якщо вогонь уже сильний — відійдіть у безпечне місце.</li>
+          </ul>
+          <div class="card"><strong>Важливо.</strong> Цей сайт не замінює офіційні попередження ДСНС та місцевої влади.</div>
+        </div>
+      </div>
+    </div>
+
+
+    <div class="modal-backdrop" id="modal-chart" aria-hidden="true">
+      <div class="modal" role="dialog" aria-labelledby="title-chart" style="width:min(760px,100%)">
+        <div class="modal-header">
+          <h2 id="title-chart">Графік небезпек</h2>
+          <button type="button" class="modal-close" aria-label="Закрити">&times;</button>
+        </div>
+        <div class="modal-body">
+          <p id="chartPlaceHint" class="chart-empty">Спочатку введіть місто на головній сторінці, щоб побудувати графік.</p>
+          <div id="chartContent" style="display:none">
+            <div class="chart-legend">
+              <span><i style="background:#3d9a5f"></i> Низький (&lt;5)</span>
+              <span><i style="background:#c9a227"></i> Помірний (5–12)</span>
+              <span><i style="background:#d97706"></i> Високий (12–25)</span>
+              <span><i style="background:#c2410c"></i> Дуже високий (25–50)</span>
+              <span><i style="background:#7f1d1d"></i> Екстремальний (≥50)</span>
+            </div>
+            <h3 style="margin-top:0">Погодинно (минулі 24 год + наступні 24 год)</h3>
+            <div class="chart-wrap"><canvas id="chartHourly"></canvas></div>
+            <h3>По днях (7 минулих + 7 наступних)</h3>
+            <div class="chart-wrap"><canvas id="chartDaily"></canvas></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal-backdrop" id="modal-about" aria-hidden="true">
+      <div class="modal" role="dialog" aria-labelledby="title-about">
+        <div class="modal-header">
+          <h2 id="title-about">Про FireRisk</h2>
+          <button type="button" class="modal-close" aria-label="Закрити">&times;</button>
+        </div>
+        <div class="modal-body">
+          <p>FireRisk — простий інструмент для орієнтовної оцінки небезпеки лісових пожеж за погодою в обраному місті. Можна подивитись поточний ризик, погодинний розклад і прогноз на кілька днів.</p>
+          <h3>Звідки дані</h3>
+          <ul>
+            <li><strong style="color:var(--text)">Погода</strong> — Open-Meteo (температура, вологість, вітер, опади, прогноз).</li>
+            <li><strong style="color:var(--text)">Карта</strong> — тайли Esri.</li>
+            <li><strong style="color:var(--text)">Індекс</strong> — спрощена формула McArthur FFDI, порахована в браузері.</li>
+          </ul>
+          <h3>Обмеження</h3>
+          <p>Результат не є офіційним прогнозом пожежної небезпеки. Реальна ситуація залежить також від типу рослинності, рельєфу, тривалої посухи та локальних умов.</p>
+        </div>
+      </div>
+    </div>
+
+    <footer>
+      Дані погоди: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>
+      · Карта: Esri
+      · Індекс: спрощена формула McArthur FFDI
+      <p class="disclaimer">
+        Орієнтовна оцінка. Реальна небезпека залежить також від стану рослинності, рельєфу та історії опадів.
+        У критичних ситуаціях звертайтеся до офіційних служб.
+      </p>
+    </footer>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script>
+    const cityInput = document.getElementById('cityInput');
+    const searchBtn = document.getElementById('searchBtn');
+    const statusEl = document.getElementById('status');
+    const currentCard = document.getElementById('currentCard');
+    const forecastSection = document.getElementById('forecastSection');
+    const forecastGrid = document.getElementById('forecastGrid');
+    const hourlySection = document.getElementById('hourlySection');
+    const hourlyGrid = document.getElementById('hourlyGrid');
+
+    let map = null;
+    let marker = null;
+    let lastWeatherData = null;
+    let lastPlaceName = null;
+    let chartHourlyObj = null;
+    let chartDailyObj = null;
+
+    const icons = {
+      temp: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z"/></svg>',
+      humidity: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>',
+      wind: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9.59 4.59A2 2 0 1 1 11 8H2m10.59 11.41A2 2 0 1 0 14 16H2m15.73-8.27A2.5 2.5 0 1 1 19.5 12H2"/></svg>',
+      fire: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>'
+    };
+
+    const RISK_SHORT = {
+      low: 'Низький',
+      moderate: 'Помір.',
+      high: 'Високий',
+      'very-high': 'Дуже вис.',
+      extreme: 'Екстр.'
+    };
+
+    const RISK_LEVELS = [
+      { max: 5,  key: 'low',       label: 'Низький' },
+      { max: 12, key: 'moderate',  label: 'Помірний' },
+      { max: 25, key: 'high',      label: 'Високий' },
+      { max: 50, key: 'very-high', label: 'Дуже високий' },
+      { max: Infinity, key: 'extreme', label: 'Екстремальний' }
+    ];
+
+    const ADVICE = {
+      low: {
+        title: 'Низький ризик',
+        text: 'Умови сприятливі. Можна перебувати в лісі, але не залишайте відкритий вогонь без нагляду. Дотримуйтесь звичайних правил пожежної безпеки.'
+      },
+      moderate: {
+        title: 'Помірний ризик',
+        text: 'Будьте обережні з відкритим вогнем. Не розводьте багаття в суху погоду. Майте під рукою воду або вогнегасник.'
+      },
+      high: {
+        title: 'Високий ризик',
+        text: 'Уникайте відкритого вогню в лісі та на відкритих територіях. Не кидайте недопалки. Слідкуйте за офіційними попередженнями.'
+      },
+      'very-high': {
+        title: 'Дуже високий ризик',
+        text: 'Відмовтеся від будь-якого відкритого вогню. Не відвідуйте лісові масиви без потреби. Будьте готові до евакуації за сигналом служб.'
+      },
+      extreme: {
+        title: 'Екстремальний ризик',
+        text: 'Критична небезпека. Уникайте лісів і відкритих територій. Дотримуйтесь усіх розпоряджень ДСНС та місцевої влади.'
+      }
+    };
+
+    function calcFFDI(tempC, humidity, windKmh, droughtFactor) {
+      if (droughtFactor === undefined) droughtFactor = 7;
+      var T = tempC;
+      var H = Math.max(1, Math.min(100, humidity));
+      var U = Math.max(0, windKmh);
+      var DF = Math.max(1, Math.min(10, droughtFactor));
+      var ffdi = 2 * Math.exp(-0.45 + 0.987 * Math.log(DF) - 0.0345 * H + 0.0338 * T + 0.0234 * U);
+      return Math.max(0, Math.round(ffdi * 10) / 10);
+    }
+
+    function getRiskLevel(ffdi) {
+      return RISK_LEVELS.find(function(l) { return ffdi < l.max; }) || RISK_LEVELS[RISK_LEVELS.length - 1];
+    }
+
+    function formatDate(isoDate) {
+      var d = new Date(isoDate + 'T12:00:00');
+      return d.toLocaleDateString('uk-UA', { day: 'numeric', month: 'short' });
+    }
+
+    function formatWeekday(isoDate) {
+      var d = new Date(isoDate + 'T12:00:00');
+      var today = new Date();
+      today.setHours(12, 0, 0, 0);
+      var tomorrow = new Date(today);
+      tomorrow.setDate(tomorrow.getDate() + 1);
+      if (d.toDateString() === today.toDateString()) return 'Сьогодні';
+      if (d.toDateString() === tomorrow.toDateString()) return 'Завтра';
+      return d.toLocaleDateString('uk-UA', { weekday: 'short' });
+    }
+
+    async function geocode(city) {
+      var url = 'https://geocoding-api.open-meteo.com/v1/search?name=' + encodeURIComponent(city) + '&count=1&language=uk&format=json';
+      var res = await fetch(url);
+      if (!res.ok) throw new Error('Помилка геокодування');
+      var data = await res.json();
+      if (!data.results || data.results.length === 0) {
+        throw new Error('Місто не знайдено. Спробуйте іншу назву.');
+      }
+      return data.results[0];
+    }
+
+    async function fetchWeather(lat, lon) {
+      var params = new URLSearchParams({
+        latitude: lat,
+        longitude: lon,
+        current: 'temperature_2m,relative_humidity_2m,wind_speed_10m',
+        hourly: 'temperature_2m,relative_humidity_2m,wind_speed_10m,precipitation',
+        daily: 'temperature_2m_max,temperature_2m_min,relative_humidity_2m_mean,wind_speed_10m_max,precipitation_sum',
+        wind_speed_unit: 'kmh',
+        timezone: 'auto',
+        past_days: 7,
+        forecast_days: 7
+      });
+      var res = await fetch('https://api.open-meteo.com/v1/forecast?' + params);
+      if (!res.ok) throw new Error('Не вдалося отримати погоду');
+      return res.json();
+    }
+
+
+    function explainRisk(temp, humidity, wind, ffdi, risk) {
+      var factors = [];
+
+      // Температура
+      if (temp >= 35) factors.push('дуже висока температура (' + Math.round(temp) + '°C) сильно підвищує ризик займання');
+      else if (temp >= 28) factors.push('висока температура (' + Math.round(temp) + '°C) сприяє висиханню рослинності');
+      else if (temp >= 20) factors.push('помірна температура (' + Math.round(temp) + '°C) — середній вплив');
+      else if (temp >= 10) factors.push('прохолодна погода (' + Math.round(temp) + '°C) знижує ймовірність пожежі');
+      else factors.push('низька температура (' + Math.round(temp) + '°C) суттєво зменшує ризик');
+
+      // Вологість
+      if (humidity <= 20) factors.push('дуже низька вологість (' + Math.round(humidity) + '%) — паливо легко займається');
+      else if (humidity <= 35) factors.push('низька вологість (' + Math.round(humidity) + '%) підвищує небезпеку');
+      else if (humidity <= 55) factors.push('середня вологість (' + Math.round(humidity) + '%)');
+      else if (humidity <= 75) factors.push('достатня вологість (' + Math.round(humidity) + '%) ускладнює займання');
+      else factors.push('висока вологість (' + Math.round(humidity) + '%) сильно стримує пожежу');
+
+      // Вітер
+      if (wind >= 40) factors.push('дуже сильний вітер (' + Math.round(wind) + ' км/г) швидко розносить вогонь');
+      else if (wind >= 25) factors.push('сильний вітер (' + Math.round(wind) + ' км/г) прискорює поширення вогню');
+      else if (wind >= 12) factors.push('помірний вітер (' + Math.round(wind) + ' км/г)');
+      else factors.push('слабкий вітер (' + Math.round(wind) + ' км/г) — вогонь поширюється повільніше');
+
+      var summary;
+      if (risk.key === 'low') {
+        summary = 'Індекс FFDI = ' + ffdi + ' (низький). Умови загалом несприятливі для лісової пожежі.';
+      } else if (risk.key === 'moderate') {
+        summary = 'Індекс FFDI = ' + ffdi + ' (помірний). Є фактори ризику, але ситуація ще контрольована.';
+      } else if (risk.key === 'high') {
+        summary = 'Індекс FFDI = ' + ffdi + ' (високий). Погодні умови вже небезпечні для відкритого вогню.';
+      } else if (risk.key === 'very-high') {
+        summary = 'Індекс FFDI = ' + ffdi + ' (дуже високий). Поєднання факторів створює серйозну загрозу.';
+      } else {
+        summary = 'Індекс FFDI = ' + ffdi + ' (екстремальний). Критичне поєднання спеки, сухості та вітру.';
+      }
+
+      var lis = factors.map(function(f) { return '<li>' + f + '</li>'; }).join('');
+      return summary + '<ul>' + lis + '</ul>';
+    }
+
+    function renderCurrent(place, weather) {
+      var cur = weather.current;
+      var temp = cur.temperature_2m;
+      var humidity = cur.relative_humidity_2m;
+      var wind = cur.wind_speed_10m;
+      var ffdi = calcFFDI(temp, humidity, wind);
+      var risk = getRiskLevel(ffdi);
+      var advice = ADVICE[risk.key];
+
+      document.getElementById('locationName').textContent = place.name;
+      document.getElementById('locationMeta').textContent =
+        [place.admin1, place.country].filter(Boolean).join(', ') +
+        ' · ' + place.latitude.toFixed(2) + '°, ' + place.longitude.toFixed(2) + '°';
+
+      var badge = document.getElementById('riskBadge');
+      badge.className = 'risk-pill ' + risk.key;
+      badge.textContent = risk.label;
+
+      document.getElementById('tempValue').textContent = Math.round(temp) + '°C';
+      document.getElementById('humidityValue').textContent = Math.round(humidity) + '%';
+      document.getElementById('windValue').textContent = Math.round(wind) + ' км/г';
+      document.getElementById('indexValue').textContent = ffdi;
+
+      document.getElementById('advice').innerHTML =
+        '<strong>' + advice.title + '</strong>' + advice.text;
+
+      document.getElementById('whyBox').innerHTML =
+        explainRisk(temp, humidity, wind, ffdi, risk);
+
+      currentCard.classList.add('visible');
+
+      var lat = place.latitude;
+      var lon = place.longitude;
+
+      requestAnimationFrame(function() {
+        setTimeout(function() {
+          if (!map) {
+            map = L.map('map', { zoomControl: true, attributionControl: true }).setView([lat, lon], 11);
+            L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
+              attribution: 'Tiles &copy; Esri',
+              maxZoom: 16
+            }).addTo(map);
+            marker = L.marker([lat, lon]).addTo(map);
+          } else {
+            map.setView([lat, lon], 11);
+            marker.setLatLng([lat, lon]);
+          }
+          marker.bindPopup('<b>' + place.name + '</b><br>' + risk.label).openPopup();
+          map.invalidateSize();
+        }, 60);
+      });
+    }
+
+
+
+    function riskColor(ffdi) {
+      if (ffdi < 5) return '#3d9a5f';
+      if (ffdi < 12) return '#c9a227';
+      if (ffdi < 25) return '#d97706';
+      if (ffdi < 50) return '#c2410c';
+      return '#7f1d1d';
+    }
+
+    function buildChartSeries(weather) {
+      var hourly = weather.hourly;
+      var daily = weather.daily;
+      var now = new Date();
+      var startMs = new Date(now.getFullYear(), now.getMonth(), now.getDate(), now.getHours(), 0, 0, 0).getTime();
+      var pastHourStart = startMs - 24 * 60 * 60 * 1000;
+      var futureHourEnd = startMs + 24 * 60 * 60 * 1000;
+
+      var hLabels = [];
+      var hValues = [];
+      var hColors = [];
+      if (hourly && hourly.time) {
+        for (var i = 0; i < hourly.time.length; i++) {
+          var tDate = new Date(hourly.time[i]);
+          if (isNaN(tDate.getTime())) continue;
+          var tMs = tDate.getTime();
+          // минулі 24 год + поточна + наступні 24 год
+          if (tMs < pastHourStart || tMs > futureHourEnd) continue;
+          var temp = hourly.temperature_2m[i];
+          var humidity = hourly.relative_humidity_2m[i] != null ? hourly.relative_humidity_2m[i] : 50;
+          var wind = hourly.wind_speed_10m[i] != null ? hourly.wind_speed_10m[i] : 10;
+          var precip = hourly.precipitation && hourly.precipitation[i] != null ? hourly.precipitation[i] : 0;
+          var df = precip > 0.5 ? 4 : precip > 0.1 ? 5.5 : 7;
+          var ffdi = calcFFDI(temp, humidity, wind, df);
+          var hh = String(tDate.getHours()).padStart(2, '0');
+          var dayMark = '';
+          if (tMs < startMs) {
+            // минула година — додаємо день, якщо не сьогодні
+            var today0 = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+            if (tDate.getTime() < today0) dayMark = (tDate.getDate()) + '.';
+          }
+          hLabels.push(dayMark + hh);
+          hValues.push(ffdi);
+          // минулі трохи прозоріші
+          var col = riskColor(ffdi);
+          if (tMs < startMs) {
+            hColors.push(col + '99');
+          } else {
+            hColors.push(col);
+          }
+        }
+      }
+
+      var dLabels = [];
+      var dValues = [];
+      var dColors = [];
+      if (daily && daily.time) {
+        var todayStr = now.getFullYear() + '-' +
+          String(now.getMonth() + 1).padStart(2, '0') + '-' +
+          String(now.getDate()).padStart(2, '0');
+        for (var j = 0; j < daily.time.length; j++) {
+          var date = daily.time[j];
+          var tempD = daily.temperature_2m_max[j];
+          var humidityD = daily.relative_humidity_2m_mean[j] != null ? daily.relative_humidity_2m_mean[j] : 50;
+          var windD = daily.wind_speed_10m_max[j] != null ? daily.wind_speed_10m_max[j] : 10;
+          var precipD = daily.precipitation_sum[j] != null ? daily.precipitation_sum[j] : 0;
+          var dfD = precipD > 2 ? 4 : precipD > 0.5 ? 5.5 : 7;
+          var ffdiD = calcFFDI(tempD, humidityD, windD, dfD);
+          var label = formatWeekday(date);
+          // для минулих днів додаємо дату
+          if (date < todayStr) {
+            label = formatDate(date);
+          }
+          dLabels.push(label);
+          dValues.push(ffdiD);
+          var colD = riskColor(ffdiD);
+          if (date < todayStr) dColors.push(colD + '99');
+          else dColors.push(colD);
+        }
+      }
+      return { hLabels: hLabels, hValues: hValues, hColors: hColors, dLabels: dLabels, dValues: dValues, dColors: dColors };
+    }
+
+    function renderCharts() {
+      var hint = document.getElementById('chartPlaceHint');
+      var content = document.getElementById('chartContent');
+      if (!lastWeatherData) {
+        if (hint) {
+          hint.style.display = 'block';
+          hint.textContent = 'Спочатку введіть місто на головній сторінці, щоб побудувати графік.';
+        }
+        if (content) content.style.display = 'none';
+        return;
+      }
+      if (hint) {
+        hint.style.display = 'block';
+        hint.textContent = 'Місто: ' + (lastPlaceName || '—') + ' · FFDI (минуле + прогноз)';
+        hint.style.color = 'var(--text)';
+      }
+      if (content) content.style.display = 'block';
+
+      if (typeof Chart === 'undefined') {
+        if (hint) hint.textContent = 'Не вдалося завантажити бібліотеку графіків.';
+        return;
+      }
+
+      var series = buildChartSeries(lastWeatherData);
+      var gridColor = 'rgba(155, 163, 178, 0.15)';
+      var tickColor = '#9aa3b2';
+
+      if (chartHourlyObj) chartHourlyObj.destroy();
+      if (chartDailyObj) chartDailyObj.destroy();
+
+      var ctxH = document.getElementById('chartHourly');
+      var ctxD = document.getElementById('chartDaily');
+      if (!ctxH || !ctxD) return;
+
+      chartHourlyObj = new Chart(ctxH, {
+        type: 'bar',
+        data: {
+          labels: series.hLabels,
+          datasets: [{
+            label: 'FFDI',
+            data: series.hValues,
+            backgroundColor: series.hColors,
+            borderRadius: 4,
+            maxBarThickness: 28
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: function(ctx) { return 'FFDI: ' + ctx.raw; }
+              }
+            }
+          },
+          scales: {
+            x: {
+              ticks: { color: tickColor, maxRotation: 0, autoSkip: true, maxTicksLimit: 12 },
+              grid: { color: gridColor }
+            },
+            y: {
+              beginAtZero: true,
+              ticks: { color: tickColor },
+              grid: { color: gridColor },
+              title: { display: true, text: 'FFDI', color: tickColor, font: { size: 11 } }
+            }
+          }
+        }
+      });
+
+      chartDailyObj = new Chart(ctxD, {
+        type: 'bar',
+        data: {
+          labels: series.dLabels,
+          datasets: [{
+            label: 'FFDI',
+            data: series.dValues,
+            backgroundColor: series.dColors,
+            borderRadius: 6,
+            maxBarThickness: 48
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: function(ctx) { return 'FFDI: ' + ctx.raw; }
+              }
+            }
+          },
+          scales: {
+            x: {
+              ticks: { color: tickColor },
+              grid: { color: gridColor }
+            },
+            y: {
+              beginAtZero: true,
+              ticks: { color: tickColor },
+              grid: { color: gridColor },
+              title: { display: true, text: 'FFDI', color: tickColor, font: { size: 11 } }
+            }
+          }
+        }
+      });
+    }
+
+    function renderHourly(weather) {
+      var hourly = weather.hourly;
+      if (!hourly || !hourly.time) {
+        hourlySection.classList.remove('visible');
+        return;
+      }
+
+      var now = new Date();
+      // start of current hour
+      var startMs = new Date(now.getFullYear(), now.getMonth(), now.getDate(), now.getHours(), 0, 0, 0).getTime();
+
+      hourlyGrid.innerHTML = '';
+      var shown = 0;
+
+      for (var i = 0; i < hourly.time.length && shown < 24; i++) {
+        // time like "2026-11-04T14:00"
+        var tStr = hourly.time[i];
+        var tDate = new Date(tStr);
+        if (isNaN(tDate.getTime())) continue;
+        if (tDate.getTime() < startMs) continue; // минулі години — пропускаємо
+
+        var temp = hourly.temperature_2m[i];
+        var humidity = hourly.relative_humidity_2m[i] != null ? hourly.relative_humidity_2m[i] : 50;
+        var wind = hourly.wind_speed_10m[i] != null ? hourly.wind_speed_10m[i] : 10;
+        var precip = hourly.precipitation && hourly.precipitation[i] != null ? hourly.precipitation[i] : 0;
+        var df = precip > 0.5 ? 4 : precip > 0.1 ? 5.5 : 7;
+        var ffdi = calcFFDI(temp, humidity, wind, df);
+        var risk = getRiskLevel(ffdi);
+
+        var hh = String(tDate.getHours()).padStart(2, '0');
+        var isNow = tDate.getTime() === startMs;
+
+        var card = document.createElement('div');
+        card.className = 'hour-card' + (isNow ? ' now' : '');
+        card.innerHTML =
+          '<div class="hour-time">' + hh + ':00</div>' +
+          '<span class="hour-risk ' + risk.key + '">' + risk.label + '</span>' +
+          '<div class="hour-ffdi">' + ffdi + '</div>' +
+          '<div class="hour-meta">' + Math.round(temp) + '° · ' + Math.round(wind) + ' км/г</div>';
+        hourlyGrid.appendChild(card);
+        shown++;
+      }
+
+      if (shown > 0) hourlySection.classList.add('visible');
+      else hourlySection.classList.remove('visible');
+    }
+
+    function renderForecast(weather) {
+      var daily = weather.daily;
+      forecastGrid.innerHTML = '';
+
+      for (var i = 0; i < daily.time.length; i++) {
+        var date = daily.time[i];
+        var temp = daily.temperature_2m_max[i];
+        var humidity = daily.relative_humidity_2m_mean[i] != null ? daily.relative_humidity_2m_mean[i] : 50;
+        var wind = daily.wind_speed_10m_max[i] != null ? daily.wind_speed_10m_max[i] : 10;
+        var precip = daily.precipitation_sum[i] != null ? daily.precipitation_sum[i] : 0;
+        var df = precip > 2 ? 4 : precip > 0.5 ? 5.5 : 7;
+        var ffdi = calcFFDI(temp, humidity, wind, df);
+        var risk = getRiskLevel(ffdi);
+
+        var card = document.createElement('div');
+        card.className = 'day-card';
+        card.innerHTML =
+          '<div class="day-name">' + formatWeekday(date) + '</div>' +
+          '<div class="day-date">' + formatDate(date) + '</div>' +
+          '<div class="day-risk ' + risk.key + '">' + (RISK_SHORT[risk.key] || risk.label) + '</div>' +
+          '<div class="day-row">' + icons.temp + '<span>' + Math.round(daily.temperature_2m_min[i]) + '…' + Math.round(temp) + '°</span></div>' +
+          '<div class="day-row">' + icons.humidity + '<span>' + Math.round(humidity) + '%</span></div>' +
+          '<div class="day-row">' + icons.wind + '<span>' + Math.round(wind) + ' км/г</span></div>' +
+          '<div class="day-row">' + icons.fire + '<span>' + ffdi + '</span></div>';
+        forecastGrid.appendChild(card);
+      }
+
+      forecastSection.classList.add('visible');
+    }
+
+    async function handleSearch() {
+      var city = cityInput.value.trim();
+      if (!city) {
+        statusEl.textContent = 'Введіть назву міста';
+        statusEl.classList.add('error');
+        return;
+      }
+
+      searchBtn.disabled = true;
+      statusEl.classList.remove('error');
+      statusEl.innerHTML = '<span class="spinner"></span> Завантаження…';
+      currentCard.classList.remove('visible');
+      forecastSection.classList.remove('visible');
+      hourlySection.classList.remove('visible');
+      if (whyWrap) {
+        whyWrap.classList.remove('open');
+        if (whyToggle) whyToggle.setAttribute('aria-expanded', 'false');
+      }
+
+      try {
+        var place = await geocode(city);
+        var weather = await fetchWeather(place.latitude, place.longitude);
+        lastWeatherData = weather;
+        lastPlaceName = place.name;
+        renderCurrent(place, weather);
+        renderHourly(weather);
+        renderForecast(weather);
+        statusEl.textContent = '';
+      } catch (err) {
+        statusEl.textContent = err.message || 'Сталася помилка';
+        statusEl.classList.add('error');
+      } finally {
+        searchBtn.disabled = false;
+      }
+    }
+
+    searchBtn.addEventListener('click', handleSearch);
+    cityInput.addEventListener('keydown', function(e) {
+      if (e.key === 'Enter') handleSearch();
+    });
+    var whyToggle = document.getElementById('whyToggle');
+    var whyWrap = document.getElementById('whyWrap');
+    if (whyToggle && whyWrap) {
+      whyToggle.addEventListener('click', function() {
+        var open = whyWrap.classList.toggle('open');
+        whyToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+      });
+    }
+
+
+    // Modal open/close
+    (function() {
+      function openModal(id) {
+        var el = document.getElementById(id);
+        if (!el) return;
+        el.classList.add('open');
+        el.setAttribute('aria-hidden', 'false');
+        document.body.style.overflow = 'hidden';
+      }
+      function closeModal(el) {
+        if (!el) return;
+        el.classList.remove('open');
+        el.setAttribute('aria-hidden', 'true');
+        if (!document.querySelector('.modal-backdrop.open')) {
+          document.body.style.overflow = '';
+        }
+      }
+      document.querySelectorAll('[data-modal]').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+          var id = btn.getAttribute('data-modal');
+          openModal(id);
+          if (id === 'modal-chart') {
+            setTimeout(renderCharts, 50);
+          }
+        });
+      });
+      document.querySelectorAll('.modal-backdrop').forEach(function(bd) {
+        bd.addEventListener('click', function(e) {
+          if (e.target === bd) closeModal(bd);
+        });
+        var closeBtn = bd.querySelector('.modal-close');
+        if (closeBtn) {
+          closeBtn.addEventListener('click', function() { closeModal(bd); });
+        }
+      });
+      document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape') {
+          document.querySelectorAll('.modal-backdrop.open').forEach(closeModal);
+        }
+      });
+    })();
+
+    cityInput.focus();
+  </script>
+</body>
+</html>
